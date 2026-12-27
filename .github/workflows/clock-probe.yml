@@ -1,0 +1,45 @@
+name: Clock probe
+run-name: Clock probe ${{ github.run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        required: true
+        type: string
+      slot_epoch:
+        required: true
+        type: string
+      expected:
+        required: true
+        type: choice
+        options: [fail, pass]
+permissions: {}
+jobs:
+  probe:
+    if: >-
+      github.repository_id == '1513403831' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' &&
+      github.sha == inputs.expected_sha &&
+      (inputs.expected == 'fail' || inputs.expected == 'pass')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      PINNED_SHA: ${{ inputs.expected_sha }}
+      SLOT: ${{ inputs.slot_epoch }}
+      EXPECTED: ${{ inputs.expected }}
+    steps:
+      - name: Synthetic result
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY_ID" == 1513403831 && "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$PINNED_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$PINNED_SHA" && "$SLOT" =~ ^[1-9][0-9]{9}$ ]]
+          now=$(date -u +%s)
+          (( now >= 10#$SLOT && now <= 10#$SLOT+300 ))
+          case "$EXPECTED" in
+            fail) printf '%s\n' SYNTHETIC_FAILURE; exit 17 ;;
+            pass) printf '%s\n' SYNTHETIC_OK ;;
+            *) exit 18 ;;
+          esac
